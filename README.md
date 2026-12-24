@@ -14,6 +14,7 @@ mô hình CMRp. Deploy trên **GitHub Pages** tại domain **dautugiatri.vn**.
 │   ├── stocks.json           danh mục ký quỹ + giá chặn (PL1)
 │   ├── prices.json           giá tham chiếu — tự cập nhật 16h mỗi ngày
 │   ├── caps.json             giá chặn do người dùng chỉnh (bản tĩnh)
+│   ├── products.json         gói margin OCBS (Prime/Active/Flash/Alpha/Go, Rewards) — sửa tay theo ocbs.com.vn
 │   └── CNAME                 dautugiatri.vn
 │
 ├── scripts/

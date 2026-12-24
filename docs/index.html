@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>OCBS Margin Calculator</title>
-<link rel="stylesheet" href="style.css?v=20260817-112948">
+<link rel="stylesheet" href="style.css?v=20261203-164947">
 </head>
 <body>
 <header>
@@ -97,6 +97,7 @@
   <div class="tab" data-tab="deals">🔁 4 Deals</div>
   <div class="tab" data-tab="muonhang">📦 Mượn hàng</div>
   <div class="tab" data-tab="chuyen">🔀 Chuyển DM A→B</div>
+  <div class="tab" data-tab="sanpham">📋 Sản phẩm OCBS</div>
   <div class="tab" data-tab="caps">⚙️ Giá chặn &amp; Room</div>
 </nav>
 
@@ -109,7 +110,8 @@
       <div class="row"><label>Phí giao dịch (mua = bán)</label><input id="pFb" type="number" value="0.15" step="0.01" min="0" max="2" placeholder="0.15"><span class="note">Nhập theo % — mặc định 0.15%</span></div>
       <div class="row"><label>Thuế bán</label><div class="calc" style="font-size:13px">0.10% (cố định)</div><span class="note"></span></div>
       <div class="row"><label>Tổng phí + thuế bán</label><div class="calc" id="pFsDisplay">0.25%</div><span class="note">= Phí + 0.1%</span></div>
-      <div class="row"><label>Lãi suất cho vay</label><input id="pLoanRate" type="number" value="14" step="0.5" min="0"><span class="note">%/năm — mặc định 14%</span></div>
+      <div class="row"><label>Gói margin OCBS</label><select id="pProduct" class="sel"><option value="">— Tự nhập lãi suất —</option></select><span class="note" id="pProductNote">Chọn gói để tự điền lãi suất cho vay — chi tiết ở tab 📋 Sản phẩm OCBS</span></div>
+      <div class="row"><label>Lãi suất cho vay</label><input id="pLoanRate" type="number" value="14" step="any" min="0"><span class="note">%/năm — mặc định 14%</span></div>
       <div class="row"><label>Lãi ứng trước</label><input id="pAdvRate" type="number" value="14" step="0.5" min="0"><span class="note">%/năm — mặc định 14%</span></div>
       <div class="row"><label>Ngưỡng Call Margin</label><input id="pCall" type="number" value="0.35" step="0.01"><span class="note">Rtt < 35% → Call Margin</span></div>
       <div class="row"><label>Ngưỡng Force Sell</label><input id="pForce" type="number" value="0.30" step="0.01"><span class="note">Rtt < 30% → bán giải chấp</span></div>
@@ -405,8 +407,8 @@
       <div class="row"><label>Chi phí mua (N × Pmua)</label><div class="calc" id="d4V">0</div><span class="note">Tổng tiền mua theo giá đặt</span></div>
       <div class="row"><label><b>▶ SỐ CP MUA TỐI ĐA</b></label><div class="calc star" id="d4N">0</div><span class="note">N = X / [Pmua·(1+f_b) − Pref·r']</span></div>
       <div class="row"><label>GT đánh giá (N × Pref)</label><div class="calc" id="d4Vreal">0</div><span class="note">Stock value theo giá TC, dùng tính Rtt</span></div>
-      <div class="row"><label>Tiền mặt thực dùng</label><div class="calc" id="d4Cash">0</div><span class="note">= N·[Pmua·(1+f_b) − Pref·r']</span></div>
-      <div class="row"><label>Dư nợ phát sinh</label><div class="calc" id="d4Debt">0</div><span class="note">= N · Pref · r'</span></div>
+      <div class="row"><label>Tiền mặt thực dùng</label><div class="calc" id="d4Cash">0</div><span class="note">= tổng chi − dư nợ (OCBS trừ tiền mặt trước)</span></div>
+      <div class="row"><label>Dư nợ phát sinh</label><div class="calc" id="d4Debt">0</div><span class="note">= min(N·Pref·r' ; tổng chi − X) — chỉ vay phần còn thiếu</span></div>
       <div class="row"><label>Tiền dư (chưa dùng)</label><div class="calc" id="d4Rem">0</div><span class="note">= X − tiền thực dùng</span></div>
       <div class="row" id="d4LimitRow" style="display:none"><label style="color:#c0392b">⚠️ Hạn mức/mã</label><div class="calc" id="d4LimitWarn" style="color:#c0392b;font-weight:600"></div><span class="note">Đã chạm trần — KL mua đã kẹp</span></div>
       <div class="row"><label><b>Rtt sau khi mua</b></label><div class="calc star" id="d4Rtt">—</div><span class="note">= (V_sau − D_sau) / V_sau — tính riêng giao dịch này (không gồm danh mục Tab 1)</span></div>
@@ -556,6 +558,40 @@
     </div>
   </section>
 
+  <!-- ========================= TAB: Sản phẩm OCBS ========================= -->
+  <section class="panel" data-panel="sanpham">
+    <div class="card">
+      <div class="card-header" style="display:flex;justify-content:space-between;align-items:center">
+        <span>📋 SẢN PHẨM MARGIN OCBS</span>
+        <span id="prodSrc" style="font-size:11px;font-weight:400;opacity:.85">Đang tải...</span>
+      </div>
+      <div class="hint">
+        Thông tin lấy từ trang ocbs.com.vn (Sản phẩm &amp; Dịch vụ → Cổ phiếu OS-Stock). Mỗi gói <b>không dùng đồng thời</b> với ưu đãi lãi suất khác;
+        đăng ký / hủy trên OCBS Invest hoặc tại quầy, hiệu lực từ ngày làm việc tiếp theo sau khi OCBS xác nhận.
+        Gói đã hết thời gian ưu đãi được tô xám.
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-header">I. SO SÁNH TIỀN LÃI THEO GÓI</div>
+      <div class="row"><label>Dư nợ vay (đ)</label><input id="spDebt" type="text" inputmode="numeric" data-num value="5000000000"><span class="note">Dư nợ tiểu khoản 06</span></div>
+      <div class="row"><label>Số ngày vay (ngày lịch)</label><input id="spDays" type="number" value="30" min="1" step="1"><span class="note">Lãi tính theo ngày lịch, chia 365</span></div>
+      <div class="row"><label>Vòng quay N (Margin Active)</label><input id="spTurn" type="number" value="3" min="0" step="0.5"><span class="note">N = Tổng GTGD tháng trước / Dư nợ bình quân tháng trước</span></div>
+      <div style="overflow-x:auto">
+        <table class="prodtbl" id="tblProd">
+          <thead><tr><th>Gói</th><th>Trạng thái</th><th>Cách tính lãi</th><th>Lãi suất quy năm</th><th>Tiền lãi (đ)</th><th>Ghi chú</th></tr></thead>
+          <tbody></tbody>
+        </table>
+      </div>
+      <div class="hint" id="spBest"></div>
+    </div>
+
+    <div class="card">
+      <div class="card-header">II. CHI TIẾT TỪNG GÓI</div>
+      <div id="prodCards" class="prod-grid"></div>
+    </div>
+  </section>
+
   <!-- ========================= TAB 6: Giá chặn ========================= -->
   <section class="panel" data-panel="caps">
     <div class="card">
@@ -615,6 +651,6 @@
 
 </div>
 
-<script src="app.js?v=20260917-205632"></script>
+<script src="app.js?v=20261224-111906"></script>
 </body>
 </html>

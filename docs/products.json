@@ -1,0 +1,126 @@
+{
+  "updated": "2026-12-03",
+  "source": "ocbs.com.vn › Sản phẩm & Dịch vụ › Cổ phiếu OS-Stock (trang lưu ngày 03/12/2026)",
+  "products": [
+    {
+      "id": "prime",
+      "name": "Margin Prime",
+      "slogan": "Đặc quyền vốn lớn – Ưu đãi vượt trội",
+      "from": "2026-07-27",
+      "to": null,
+      "url": "https://ocbs.com.vn/san-pham-dich-vu/khach-hang-ca-nhan/margin-prime/",
+      "kind": "tiered",
+      "apply": "Toàn bộ dư nợ tiểu khoản 06",
+      "tiers": [
+        { "from": 0,           "to": 3000000000,  "rate": 15.0, "label": "0 – dưới 3 tỷ" },
+        { "from": 3000000000,  "to": 10000000000, "rate": 13.0, "label": "3 – dưới 10 tỷ" },
+        { "from": 10000000000, "to": 30000000000, "rate": 11.9, "label": "10 – dưới 30 tỷ" },
+        { "from": 30000000000, "to": 60000000000, "rate": 10.9, "label": "30 – dưới 60 tỷ" },
+        { "from": 60000000000, "to": null,        "rate": 9.9,  "label": "Từ 60 tỷ trở lên" }
+      ],
+      "notes": [
+        "Lãi bậc thang theo biểu lũy tiến từng phần: mỗi phần dư nợ chịu lãi của bậc tương ứng",
+        "Ứng trước tiền bán, gia hạn khoản vay, hạn mức vay: theo quy định OCBS từng thời kỳ",
+        "Lãi kỳ gia hạn / quá hạn: theo quy định OCBS, dựa trên lãi suất của khoản vay đó"
+      ]
+    },
+    {
+      "id": "active",
+      "name": "Margin Active",
+      "slogan": "Giao dịch càng nhiều – Lãi suất càng giảm",
+      "from": "2026-08-03",
+      "to": null,
+      "url": "https://ocbs.com.vn/san-pham-dich-vu/khach-hang-ca-nhan/margin-active/",
+      "kind": "turnover",
+      "apply": "Khoản vay ký quỹ phát sinh của tiểu khoản 06",
+      "tiers": [
+        { "min": null, "max": 3,    "rate": 14.0, "label": "N < 3" },
+        { "min": 3,    "max": 6,    "rate": 12.0, "label": "3 ≤ N < 6" },
+        { "min": 6,    "max": null, "rate": 11.5, "label": "N ≥ 6" }
+      ],
+      "notes": [
+        "N = Tổng GTGD tháng liền trước / Dư nợ margin bình quân tháng liền trước",
+        "Lãi theo N áp dụng cho khoản vay mới phát sinh trong tháng T (từ ngày làm việc đầu tháng T hoặc ngày sau khi đăng ký thành công, tùy ngày nào đến sau)",
+        "Hạn mức vay theo quy định OCBS; không đồng thời tham gia ưu đãi lãi suất khác"
+      ]
+    },
+    {
+      "id": "flash",
+      "name": "Margin Flash",
+      "slogan": "Chớp cơ hội liền tay – Đột phá lợi nhuận mỗi ngày",
+      "from": "2026-07-27",
+      "to": null,
+      "url": "https://ocbs.com.vn/san-pham-dich-vu/khach-hang-ca-nhan/margin-flash/",
+      "kind": "flash",
+      "apply": "Khoản vay ký quỹ phát sinh trong thời gian ưu đãi, tính từ ngày OCBS xác nhận đăng ký",
+      "afterRate": 0.044,
+      "variants": [
+        { "code": "T+3",  "days": 3,  "rate": 0 },
+        { "code": "T+7",  "days": 7,  "rate": 0.019 },
+        { "code": "T+10", "days": 10, "rate": 0.024 },
+        { "code": "T+15", "days": 15, "rate": 0.030 }
+      ],
+      "notes": [
+        "Hết số ngày ưu đãi: 0,044%/ngày",
+        "Giá dịch vụ môi giới mua, bán cổ phiếu: 0,15%",
+        "Ứng trước tiền bán: 0,041%/ngày",
+        "Lãi kỳ gia hạn: lãi trong hạn của kỳ gần nhất; không đồng thời tham gia ưu đãi lãi suất khác"
+      ]
+    },
+    {
+      "id": "alpha",
+      "name": "Margin Alpha",
+      "slogan": "Danh mục vững vàng – Nhẹ nhàng lãi suất",
+      "from": "2026-08-18",
+      "to": null,
+      "url": "https://ocbs.com.vn/san-pham-dich-vu/khach-hang-ca-nhan/margin-alpha/",
+      "kind": "contact",
+      "apply": "Dư nợ từ các mã trong danh mục Margin Alpha (cổ phiếu VN30 có trong DMKQ OCBS) của tiểu khoản 06",
+      "limits": { "customer": 3000000000, "product": 200000000000 },
+      "notes": [
+        "Lãi suất ưu đãi: trang OCBS không công bố con số — liên hệ OCBS",
+        "Mã VN30 không có trong DMKQ kỳ đánh giá thì không áp dụng",
+        "Không đồng thời tham gia ưu đãi lãi suất khác"
+      ]
+    },
+    {
+      "id": "go",
+      "name": "Margin Go",
+      "slogan": "Bước đệm tăng tốc cho hành trình đầu tư",
+      "from": "2026-03-16",
+      "to": "2026-06-30",
+      "url": "https://ocbs.com.vn/san-pham-dich-vu/khach-hang-ca-nhan/margin-go/",
+      "kind": "flat",
+      "rate": 8.8,
+      "promoDays": 90,
+      "apply": "KH trong nước mở mới TK và đăng ký ký quỹ trong thời gian ưu đãi, hoặc KH kích hoạt lại (tài sản ròng ≤ 1 tỷ, không giao dịch 3 tháng tính đến 31/12/2025)",
+      "limits": { "customer": 500000000, "product": 200000000000 },
+      "notes": [
+        "8,8%/năm trong 90 ngày kể từ ngày đăng ký",
+        "Chỉ áp dụng cho khoản vay phát sinh trong thời gian ưu đãi",
+        "Không đồng thời áp dụng với ưu đãi lãi suất khác"
+      ]
+    },
+    {
+      "id": "rewards",
+      "name": "Chương trình OCBS Rewards",
+      "slogan": "Tích OS-Coins trên OCBS Invest, đổi vé concert OSUNFEST",
+      "from": "2026-05-11",
+      "to": "2026-05-31",
+      "url": "https://ocbs.com.vn/san-pham-dich-vu/khach-hang-ca-nhan/chuong-trinh-ocbs-rewards/",
+      "kind": "program",
+      "apply": "Mọi khách hàng mở tài khoản và sử dụng dịch vụ tại OCBS",
+      "earn": [
+        ["Mở mới TK chứng khoán OCBS", "Lần giao dịch đầu tiên", "50"],
+        ["Giao dịch khớp lệnh ngay ngày mở TK", "Lần giao dịch đầu tiên", "50"],
+        ["Liên kết TK OCBS với TK OCB và phát sinh giao dịch liên kết", "Lần giao dịch đầu tiên", "50"],
+        ["Giá trị giao dịch cổ phiếu (không gồm thỏa thuận)", "Mỗi 10.000.000 đ", "1"],
+        ["Dư nợ ký quỹ phát sinh mới", "Mỗi 10.000.000 đ", "1"],
+        ["Tài sản ròng tăng mới", "Mỗi 10.000.000 đ", "1"]
+      ],
+      "notes": [
+        "Đổi vé: FANZONE 1 = 1.200 · GA 1 = 800 · GA 2 = 500 OS-Coins; tối đa 2 vé/KH"
+      ]
+    }
+  ]
+}

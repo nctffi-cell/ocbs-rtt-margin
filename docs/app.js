@@ -88,6 +88,7 @@ $$('.tab').forEach(t => t.onclick = () => {
   if (t.dataset.tab === 'muonhang') recalcMuon();
   if (t.dataset.tab === 'viphm') renderSellTable();
   if (t.dataset.tab === 'chuyen') recalcTransfer();
+  if (t.dataset.tab === 'sanpham') renderProdCalc();
 });
 
 // ── Load master + caps ─────────────────────────────────────
@@ -1420,18 +1421,27 @@ function recalcDeals() {
   const perShareCash = P4buy * (1 + fb) - P4ref * rp4;  // tiền mặt cần cho 1 cp
   const Nmax4 = (perShareCash > 0) ? X4 / perShareCash : 0;
   let N4 = Math.max(0, Math.floor(Nmax4 / 100) * 100);
-  // Kẹp theo Hạn mức tối đa 1 mã: dư nợ N4·Pref·rp4 không vượt limit của mã d4Sym
+  // Dư nợ THỰC TẾ: OCBS trừ tiền mặt có sẵn trước, chỉ ghi nợ phần còn thiếu.
+  //   debt(N) = min( N·Pref·r'          — trần theo TSĐB (giữ Rtt mục tiêu),
+  //                  N·Pbuy·(1+fb) − X  — phần thiếu sau khi dùng hết tiền nộp )
+  //   Sửa 24/12/2026: trước đây luôn lấy vế đầu → dư nợ cao hơn màn hình OCBS đúng bằng tiền dư.
+  const debtOf4 = n => Math.max(0, Math.min(n * P4ref * rp4, n * P4buy * (1 + fb) - X4));
+  // Kẹp theo hạn mức (HM 1 mã / HM tài khoản): dư nợ THỰC TẾ không được vượt.
   const lim4 = dealLimit($('d4Sym').value);
-  const cap4 = lim4 != null && rp4 > 0 && P4ref > 0 && N4 * P4ref * rp4 > lim4;
+  const debtFree4 = debtOf4(N4);          // dư nợ khi chưa kẹp hạn mức
+  const cap4 = lim4 != null && debtFree4 > lim4;
   if (cap4) {
-    const nByLimit = Math.floor(lim4 / (P4ref * rp4) / 100) * 100;
+    const nByTsdb = (rp4 > 0 && P4ref > 0) ? lim4 / (P4ref * rp4) : 0;    // N để TSĐB·r' = lim
+    const nByCash = (P4buy > 0) ? (lim4 + X4) / (P4buy * (1 + fb)) : 0;   // N để phần thiếu = lim
+    const nByLimit = Math.floor(Math.max(nByTsdb, nByCash) / 100) * 100;
     N4 = Math.max(0, Math.min(N4, nByLimit));
   }
-  showLimitWarn('d4LimitRow', 'd4LimitWarn', cap4, lim4, Math.floor(Nmax4/100)*100 * P4ref * rp4, limLabel($('d4Sym').value));
+  showLimitWarn('d4LimitRow', 'd4LimitWarn', cap4, lim4, debtFree4, limLabel($('d4Sym').value));
   const Vcost4   = N4 * P4buy;            // chi phí mua (giá đặt)
   const VrefVal4 = N4 * P4ref;            // giá trị stock để tính Rtt (giá TC)
-  const debt4    = VrefVal4 * rp4;        // dư nợ vay margin
-  const cash4    = N4 * perShareCash;     // tiền mặt thực dùng
+  const total4   = Vcost4 * (1 + fb);     // tổng chi = GT mua + phí mua
+  const debt4    = debtOf4(N4);           // dư nợ margin thực tế
+  const cash4    = total4 - debt4;        // tiền mặt thực dùng
   $('d4V').textContent    = fmtVND(Vcost4);
   $('d4N').textContent    = fmtNum(N4);
   $('d4Vreal').textContent= fmtVND(VrefVal4);
@@ -2171,6 +2181,183 @@ function initTransfer() {
   recalcTransfer();
 }
 
+// ╔════════════════ SẢN PHẨM MARGIN OCBS ═══════════════════════╗
+// Dữ liệu ở docs/products.json (chép tay từ ocbs.com.vn). Lãi tính theo ngày lịch / 365.
+const PROD = { list: [], updated: '', source: '' };
+const escH = s => String(s ?? '').replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const fmtRate = r => (r==null || isNaN(r)) ? '—' : (+r).toLocaleString('vi-VN', {maximumFractionDigits:2}) + '%';
+const fmtDay = x => String(x).replace('.', ',') + '%/ngày';   // 0.019 → 0,019%/ngày
+const fmtDateVN = iso => { if (!iso) return ''; const [y, m, d] = iso.split('-'); return `${d}/${m}/${y}`; };
+const prodById = id => PROD.list.find(p => p.id === id);
+function prodActive(p, today = new Date()) {
+  const t = new Date(today); t.setHours(0, 0, 0, 0);
+  const from = p.from ? new Date(p.from + 'T00:00:00') : null;
+  const to   = p.to   ? new Date(p.to   + 'T00:00:00') : null;
+  return (!from || from <= t) && (!to || t <= to);
+}
+// Margin Prime: lũy tiến từng phần → tiền lãi 1 năm trên dư nợ D
+function primeAnnual(p, D) {
+  return p.tiers.reduce((s, t) => {
+    const hi = t.to == null ? Infinity : t.to;
+    const part = Math.max(0, Math.min(D, hi) - t.from);
+    return s + part * t.rate / 100;
+  }, 0);
+}
+const activeTier = (p, N) => p.tiers.find(t => (t.min == null || N >= t.min) && (t.max == null || N < t.max));
+// Margin Flash: k ngày đầu lãi ưu đãi %/ngày, sau đó afterRate %/ngày
+function flashInterest(p, v, D, days) {
+  const promo = Math.min(days, v.days), rest = Math.max(0, days - v.days);
+  return D * (promo * v.rate + rest * p.afterRate) / 100;
+}
+
+async function loadProducts() {
+  try {
+    const r = await fetch('products.json', {cache: 'no-store'});
+    if (!r.ok) throw new Error(r.status);
+    const d = await r.json();
+    PROD.list = d.products || []; PROD.updated = d.updated || ''; PROD.source = d.source || '';
+  } catch (_) { PROD.list = []; }
+  if ($('prodSrc')) $('prodSrc').textContent = PROD.list.length
+    ? `Cập nhật ${fmtDateVN(PROD.updated)} · ${PROD.list.length} sản phẩm` : '⚠️ Không tải được products.json';
+}
+
+// Các lựa chọn cho ô "Gói margin OCBS" ở tab 1 → tự điền Lãi suất cho vay
+function productPresets() {
+  const out = [];
+  for (const p of PROD.list) {
+    const on = prodActive(p), tag = on ? '' : ` (hết hạn ${fmtDateVN(p.to)})`;
+    if (p.kind === 'tiered') out.push({ key: p.id, label: `${p.name} — bậc thang theo dư nợ (tự tính)${tag}`, on });
+    else if (p.kind === 'turnover') p.tiers.forEach((t, i) => out.push({ key: `${p.id}:${i}`, label: `${p.name} — ${t.label}: ${fmtRate(t.rate)}${tag}`, on }));
+    else if (p.kind === 'flash') p.variants.forEach(v => out.push({ key: `${p.id}:${v.code}`,
+      label: `${p.name} ${v.code} — ${fmtDay(v.rate)} trong ${v.days} ngày đầu${tag}`, on }));
+    else if (p.kind === 'flat') out.push({ key: p.id, label: `${p.name} — ${fmtRate(p.rate)}${tag}`, on });
+    else if (p.kind === 'contact') out.push({ key: p.id, label: `${p.name} — lãi liên hệ OCBS${tag}`, on: false });
+  }
+  return out;
+}
+function productPreset(key) {
+  const [id, sub] = String(key).split(':');
+  const p = prodById(id); if (!p) return null;
+  if (p.kind === 'tiered') {
+    const D = getNumVal('aDebt');
+    const r = D > 0 ? primeAnnual(p, D) / D * 100 : p.tiers[0].rate;
+    return { rate: r, note: D > 0
+      ? `Margin Prime: lãi bình quân ${fmtRate(r)}/năm ở dư nợ ${fmtTy(D)} (lũy tiến từng phần, tự tính lại khi đổi Dư nợ margin)`
+      : `Margin Prime: chưa nhập Dư nợ margin → tạm lấy bậc đầu ${fmtRate(r)}` };
+  }
+  if (p.kind === 'turnover') {
+    const t = p.tiers[+sub]; if (!t) return null;
+    return { rate: t.rate, note: `Margin Active ${t.label}: ${fmtRate(t.rate)}/năm (N = GTGD tháng trước / dư nợ bình quân)` };
+  }
+  if (p.kind === 'flash') {
+    const v = p.variants.find(x => x.code === sub); if (!v) return null;
+    const r = v.rate * 365;
+    return { rate: r, note: `Flash ${v.code}: ${fmtDay(v.rate)} trong ${v.days} ngày đầu (≈ ${fmtRate(r)}/năm), sau đó ${fmtDay(p.afterRate)} (≈ ${fmtRate(p.afterRate * 365)}/năm)` };
+  }
+  if (p.kind === 'flat') return { rate: p.rate, note: `${p.name}: ${fmtRate(p.rate)}/năm trong ${p.promoDays} ngày${prodActive(p) ? '' : ' — ĐÃ HẾT HẠN'}` };
+  return null;
+}
+const PRODUCT_NOTE_DEFAULT = 'Chọn gói để tự điền lãi suất cho vay — chi tiết ở tab 📋 Sản phẩm OCBS';
+function applyProductRate() {
+  const sel = $('pProduct'); if (!sel) return;
+  const pr = sel.value ? productPreset(sel.value) : null;
+  if (pr) {
+    $('pLoanRate').value = Math.round((pr.rate + 1e-9) * 100) / 100;
+    $('pProductNote').textContent = pr.note;
+  } else {
+    $('pProductNote').textContent = PRODUCT_NOTE_DEFAULT;
+  }
+  recalcAll();
+}
+function initProductSelect() {
+  const sel = $('pProduct'); if (!sel) return;
+  sel.innerHTML = '<option value="">— Tự nhập lãi suất —</option>' + productPresets()
+    .map(o => `<option value="${escH(o.key)}"${o.on ? '' : ' disabled'}>${escH(o.label)}</option>`).join('');
+  sel.addEventListener('change', applyProductRate);
+  // Sửa tay lãi suất → về "Tự nhập"
+  $('pLoanRate').addEventListener('input', () => { sel.value = ''; $('pProductNote').textContent = PRODUCT_NOTE_DEFAULT; });
+  // Margin Prime phụ thuộc dư nợ → tính lại khi đổi Dư nợ margin
+  $('aDebt').addEventListener('input', () => { if (sel.value === 'prime') applyProductRate(); });
+}
+
+// Bảng so sánh tiền lãi theo gói (mục I tab Sản phẩm)
+function renderProdCalc() {
+  const tb = document.querySelector('#tblProd tbody'); if (!tb) return;
+  if (!PROD.list.length) { tb.innerHTML = '<tr><td colspan="6">⚠️ Chưa tải được danh sách sản phẩm</td></tr>'; return; }
+  const D = getNumVal('spDebt'), days = Math.max(1, Math.round(+$('spDays').value || 0)), N = +$('spTurn').value || 0;
+  const rows = [];
+  const add = (p, name, desc, rate, interest, note) => rows.push({ p, name, desc, rate, interest, note, on: prodActive(p) });
+  for (const p of PROD.list) {
+    if (p.kind === 'tiered') {
+      const yr = primeAnnual(p, D);
+      add(p, p.name, 'Bậc thang lũy tiến từng phần theo dư nợ', D > 0 ? yr / D * 100 : null, yr * days / 365, 'Toàn bộ dư nợ TK 06');
+    } else if (p.kind === 'turnover') {
+      const t = activeTier(p, N);
+      add(p, p.name, `N = ${N.toLocaleString('vi-VN')} → bậc ${t.label}`, t.rate, D * t.rate / 100 * days / 365, 'Áp dụng khoản vay mới phát sinh trong tháng');
+    } else if (p.kind === 'flash') {
+      for (const v of p.variants) {
+        const it = flashInterest(p, v, D, days);
+        const promo = Math.min(days, v.days), rest = Math.max(0, days - v.days);
+        add(p, `${p.name} ${v.code}`,
+          `${fmtDay(v.rate)} × ${promo} ngày` + (rest ? ` + ${fmtDay(p.afterRate)} × ${rest} ngày` : ''),
+          D > 0 ? it / D / days * 365 * 100 : null, it, 'Phí môi giới 0,15% · ứng trước 0,041%/ngày');
+      }
+    } else if (p.kind === 'flat') {
+      add(p, p.name, `${fmtRate(p.rate)}/năm trong ${p.promoDays} ngày`, p.rate,
+        prodActive(p) ? Math.min(D, p.limits?.customer ?? D) * p.rate / 100 * Math.min(days, p.promoDays) / 365 : null,
+        `HM ${fmtTy(p.limits?.customer)}/KH · chỉ TK mới / kích hoạt lại`);
+    } else if (p.kind === 'contact') {
+      add(p, p.name, 'Lãi ưu đãi chưa công bố', null, null, `Chỉ mã VN30 trong DMKQ · HM ${fmtTy(p.limits?.customer)}/KH — liên hệ OCBS`);
+    }
+  }
+  const cands = rows.filter(r => r.on && r.interest != null);
+  const best = cands.length ? cands.reduce((a, b) => b.interest < a.interest ? b : a) : null;
+  tb.innerHTML = rows.map(r => {
+    const cls = !r.on ? 'expired' : (r === best ? 'best' : '');
+    const st = r.on ? '<span class="chip on">Đang áp dụng</span>' : `<span class="chip exp">Hết hạn ${escH(fmtDateVN(r.p.to))}</span>`;
+    return `<tr class="${cls}"><td class="name">${escH(r.name)}</td><td>${st}</td><td class="desc">${escH(r.desc)}</td>`
+      + `<td class="num">${r.rate == null ? (r.p.kind === 'contact' ? 'Liên hệ' : '—') : fmtRate(r.rate)}</td>`
+      + `<td class="num">${r.interest == null ? '—' : fmtVND(r.interest)}</td><td class="nt">${escH(r.note)}</td></tr>`;
+  }).join('');
+  $('spBest').innerHTML = best
+    ? `💡 Rẻ nhất với dư nợ <b>${fmtTy(D)}</b> trong <b>${days} ngày</b>: <b>${escH(best.name)}</b> — tiền lãi ≈ <b>${fmtVND(best.interest)} đ</b> (quy năm ${fmtRate(best.rate)}). Chưa so được Margin Alpha (OCBS chưa công bố lãi).`
+    : '';
+}
+
+// Thẻ chi tiết từng gói (mục II)
+function renderProdCards() {
+  const box = $('prodCards'); if (!box) return;
+  box.innerHTML = PROD.list.map(p => {
+    const on = prodActive(p);
+    const st = on ? '<span class="chip on">Đang áp dụng</span>' : `<span class="chip exp">Hết hạn ${escH(fmtDateVN(p.to))}</span>`;
+    let tbl = '';
+    if (p.kind === 'tiered') tbl = '<table><tr><th>Mức dư nợ</th><th>Lãi suất/năm</th></tr>'
+      + p.tiers.map(t => `<tr><td>${escH(t.label)}</td><td class="r">${fmtRate(t.rate)}</td></tr>`).join('') + '</table>';
+    else if (p.kind === 'turnover') tbl = '<table><tr><th>Vòng quay dư nợ N</th><th>Lãi suất/năm</th></tr>'
+      + p.tiers.map(t => `<tr><td>${escH(t.label)}</td><td class="r">${fmtRate(t.rate)}</td></tr>`).join('') + '</table>';
+    else if (p.kind === 'flash') tbl = '<table><tr><th>Gói</th><th>Thời gian ưu đãi</th><th>Sau ưu đãi</th></tr>'
+      + p.variants.map(v => `<tr><td>${escH(v.code)}</td><td class="r">${v.days} ngày đầu: ${fmtDay(v.rate)}</td><td class="r">${fmtDay(p.afterRate)}</td></tr>`).join('') + '</table>';
+    else if (p.kind === 'flat') tbl = `<table><tr><th>Lãi suất</th><td class="r">${fmtRate(p.rate)}/năm</td></tr><tr><th>Thời hạn ưu đãi</th><td class="r">${p.promoDays} ngày từ ngày đăng ký</td></tr></table>`;
+    else if (p.kind === 'program') tbl = '<table><tr><th>Loại giao dịch</th><th>Điều kiện</th><th>OS-Coins</th></tr>'
+      + (p.earn || []).map(e => `<tr><td>${escH(e[0])}</td><td>${escH(e[1])}</td><td class="r">${escH(e[2])}</td></tr>`).join('') + '</table>';
+    const lim = p.limits ? `<div class="meta">Hạn mức: <b>${fmtTy(p.limits.customer)}</b>/khách hàng · <b>${fmtTy(p.limits.product)}</b> toàn sản phẩm</div>` : '';
+    const time = `Áp dụng từ <b>${escH(fmtDateVN(p.from))}</b>` + (p.to ? ` đến <b>${escH(fmtDateVN(p.to))}</b>` : '');
+    return `<div class="prod-card${on ? '' : ' expired'}"><div class="ph"><h3>${escH(p.name)}</h3>${st}</div>`
+      + `<div class="slogan">${escH(p.slogan)}</div><div class="meta">${time}</div>`
+      + `<div class="meta">Phạm vi: ${escH(p.apply)}</div>${lim}${tbl}`
+      + `<ul>${(p.notes || []).map(n => `<li>${escH(n)}</li>`).join('')}</ul>`
+      + `<a href="${escH(p.url)}" target="_blank" rel="noopener">Xem trên ocbs.com.vn ↗</a></div>`;
+  }).join('');
+}
+function initProducts() {
+  initProductSelect();
+  renderProdCards();
+  renderProdCalc();
+  const panel = document.querySelector('.panel[data-panel="sanpham"]');
+  if (panel) panel.addEventListener('input', renderProdCalc);
+  formatNumInputs(panel || document);
+}
+
 // ── Init ───────────────────────────────────────────────────
 (async () => {
   wireAdmin();
@@ -2187,6 +2374,8 @@ function initTransfer() {
   initHoldingsTable();
   initMuonDates();
   initTransfer();
+  await loadProducts();
+  initProducts();
   recalcAll();
   await prefetchDefaultPrices();
   await prefetchMuonPrice();
